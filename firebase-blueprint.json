@@ -1,0 +1,505 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public user and creator channel profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\.\\-]+$" },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "channelBanner": { "type": "string", "maxLength": 1000 },
+        "channelDescription": { "type": "string", "maxLength": 2000 },
+        "subscriberCount": { "type": "number" },
+        "totalViews": { "type": "number" },
+        "isChannelCreated": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "monetizationEligible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "handle", "photoURL", "bio", "channelBanner", "channelDescription", "subscriberCount", "totalViews", "isChannelCreated", "isSuspended", "monetizationEligible", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated private PII and account settings for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "themePreference": { "type": "string", "enum": ["dark", "light"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "lowNetworkMode": { "type": "boolean" },
+        "blockedUserIds": { "type": "array" },
+        "searchHistory": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "themePreference", "notificationsEnabled", "lowNetworkMode", "blockedUserIds", "searchHistory", "updatedAt"]
+    },
+    "PlatformOwner": {
+      "title": "PlatformOwner",
+      "description": "Single immutable Main Owner authority and security configuration record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["primary"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "mfaRequired": { "type": "boolean" },
+        "appCheckEnforced": { "type": "boolean" },
+        "strictDeviceAlerts": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "ownerEmail", "mfaRequired", "appCheckEnforced", "strictDeviceAlerts", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Scoped platform admin managed exclusively by the single Main Owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["invited", "active", "suspended", "blocked"] },
+        "inviteCode": { "type": "string", "maxLength": 64 },
+        "inviteAccepted": { "type": "boolean" },
+        "invitedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "knownDevices": { "type": "array" },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "title", "notes", "role", "permissions", "status", "inviteCode", "inviteAccepted", "invitedBy", "knownDevices", "lastLoginAt", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Email-based admin invitation issued exclusively by Main Owner for accounts not yet registered.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteeEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "inviteeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "permissions": { "type": "array" },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "invitedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "acceptedUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "inviteeEmail", "inviteeName", "title", "notes", "permissions", "inviteCode", "status", "invitedBy", "acceptedUid", "createdAt", "updatedAt"]
+    },
+    "AdminLoginHistory": {
+      "title": "AdminLoginHistory",
+      "description": "Immutable record of admin login attempts, devices, IPs, and statuses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 254 },
+        "adminName": { "type": "string", "maxLength": 80 },
+        "deviceType": { "type": "string", "enum": ["Android Device", "iPhone / iOS Device", "Windows Computer", "Laptop", "Desktop Computer", "Other Device"] },
+        "deviceInfo": { "type": "string", "maxLength": 300 },
+        "deviceFingerprint": { "type": "string", "maxLength": 128 },
+        "ipAddress": { "type": "string", "maxLength": 80 },
+        "loginStatus": { "type": "string", "enum": ["success", "failed", "blocked"] },
+        "isNewDevice": { "type": "boolean" },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "failureReason": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "adminName", "deviceType", "deviceInfo", "deviceFingerprint", "ipAddress", "loginStatus", "isNewDevice", "sessionId", "failureReason", "createdAt"]
+    },
+    "AdminActivityHistory": {
+      "title": "AdminActivityHistory",
+      "description": "Immutable per-device audit trail of every admin page view and action.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 254 },
+        "adminName": { "type": "string", "maxLength": 80 },
+        "deviceType": { "type": "string", "maxLength": 60 },
+        "deviceInfo": { "type": "string", "maxLength": 300 },
+        "ipAddress": { "type": "string", "maxLength": 80 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "page": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "feature": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "permissionUsed": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 150 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "adminName", "deviceType", "deviceInfo", "ipAddress", "sessionId", "page", "feature", "action", "permissionUsed", "targetId", "details", "createdAt"]
+    },
+    "AdminSession": {
+      "title": "AdminSession",
+      "description": "Active or terminated admin device session supporting remote logout by Main Owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 254 },
+        "adminName": { "type": "string", "maxLength": 80 },
+        "deviceType": { "type": "string", "maxLength": 60 },
+        "deviceInfo": { "type": "string", "maxLength": 300 },
+        "ipAddress": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "logged_out", "revoked"] },
+        "isSuspicious": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "adminEmail", "adminName", "deviceType", "deviceInfo", "ipAddress", "status", "isSuspicious", "createdAt", "updatedAt"]
+    },
+    "SecurityAlert": {
+      "title": "SecurityAlert",
+      "description": "Real-time security alert sent to Main Owner for suspicious logins, devices, or unauthorized attempts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "alertType": { "type": "string", "enum": ["new_device", "failed_login", "unauthorized_access", "permission_change", "suspicious_activity", "brute_force"] },
+        "severity": { "type": "string", "enum": ["medium", "high", "critical"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "deviceInfo": { "type": "string", "maxLength": 300 },
+        "ipAddress": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "adminUid", "alertType", "severity", "title", "description", "deviceInfo", "ipAddress", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User support ticket managed by Support Admins and Main Owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "assignedAdminUid": { "type": "string", "maxLength": 128 },
+        "adminReply": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "subject", "message", "category", "status", "assignedAdminUid", "adminReply", "createdAt", "updatedAt"]
+    },
+    "CreatorPayout": {
+      "title": "CreatorPayout",
+      "description": "Creator monetization payout request managed by Payment Admins and Main Owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amountUsd": { "type": "number" },
+        "method": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorUid", "creatorName", "amountUsd", "method", "status", "reviewedBy", "notes", "createdAt", "updatedAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Long-form video or vertical Short metadata document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channelAvatar": { "type": "string", "maxLength": 1000 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tags": { "type": "array" },
+        "type": { "type": "string", "enum": ["video", "short"] },
+        "visibility": { "type": "string", "enum": ["public", "unlisted", "private"] },
+        "status": { "type": "string", "enum": ["active", "removed"] },
+        "videoUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "subtitleVtt": { "type": "string", "maxLength": 20000 },
+        "musicInfo": { "type": "string", "maxLength": 160 },
+        "durationSec": { "type": "number" },
+        "trimStartSec": { "type": "number" },
+        "trimEndSec": { "type": "number" },
+        "qualityLabels": { "type": "array" },
+        "viewsCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "dislikesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "channelName", "channelAvatar", "title", "description", "category", "tags", "type", "visibility", "status", "videoUrl", "thumbnailUrl", "subtitleVtt", "musicInfo", "durationSec", "trimStartSec", "trimEndSec", "qualityLabels", "viewsCount", "likesCount", "dislikesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "VideoReaction": {
+      "title": "VideoReaction",
+      "description": "User like or dislike reaction on a video.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["like", "dislike"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "videoId", "type", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment or threaded reply on a video.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 1000 },
+        "parentCommentId": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "videoId", "authorId", "authorName", "authorAvatar", "parentCommentId", "text", "likesCount", "createdAt", "updatedAt"]
+    },
+    "CommentLike": {
+      "title": "CommentLike",
+      "description": "User like on a comment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "commentId", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Channel subscription and bell notification setting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subscriberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channelAvatar": { "type": "string", "maxLength": 1000 },
+        "notificationsOn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "subscriberId", "channelId", "channelName", "channelAvatar", "notificationsOn", "createdAt", "updatedAt"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User playlist including Watch Later, Favorites, and custom lists.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "systemType": { "type": "string", "enum": ["custom", "watch_later", "favorites"] },
+        "videoIds": { "type": "array" },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "description", "visibility", "systemType", "videoIds", "thumbnailUrl", "createdAt", "updatedAt"]
+    },
+    "WatchHistory": {
+      "title": "WatchHistory",
+      "description": "User watch progress and continue-watching record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationSec": { "type": "number" },
+        "progressSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "videoId", "videoTitle", "thumbnailUrl", "channelName", "durationSec", "progressSec", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Activity notification for subscribers, comments, replies, likes, uploads, and system broadcasts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "actorAvatar": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["subscribe", "comment", "reply", "like", "upload", "system"] },
+        "videoId": { "type": "string", "maxLength": 128 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientId", "actorId", "actorName", "actorAvatar", "type", "videoId", "message", "isRead", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Channel community update post.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channelAvatar": { "type": "string", "maxLength": 1000 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "channelId", "channelName", "channelAvatar", "text", "imageUrl", "likesCount", "createdAt", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Content or user moderation report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["video", "comment", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Platform security and moderation audit log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "action", "target", "severity", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public user and creator channel metadata."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private PII and user settings isolated from public reads."
+    },
+    "/platformOwner/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformOwner" },
+      "description": "Single immutable Main Owner authority and platform security settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Scoped platform admin records controlled exclusively by the Main Owner."
+    },
+    "/adminInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Pending admin email invitations created exclusively by the Main Owner."
+    },
+    "/adminLoginHistory/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLoginHistory" },
+      "description": "Immutable admin login history including device, IP, and success/failure status."
+    },
+    "/adminActivityHistory/{actId}": {
+      "schema": { "$ref": "#/entities/AdminActivityHistory" },
+      "description": "Immutable admin device activity audit trail."
+    },
+    "/adminSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Active and revoked admin device sessions."
+    },
+    "/securityAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SecurityAlert" },
+      "description": "Security alerts for new devices, failed logins, brute force, and unauthorized access."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support tickets handled by Support Admins and Main Owner."
+    },
+    "/creatorPayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/CreatorPayout" },
+      "description": "Creator monetization payout requests handled by Payment Admins and Main Owner."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Videos and vertical Shorts metadata."
+    },
+    "/videos/{videoId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/VideoReaction" },
+      "description": "User likes and dislikes on a video."
+    },
+    "/videos/{videoId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments and threaded replies on a video."
+    },
+    "/videos/{videoId}/comments/{commentId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/CommentLike" },
+      "description": "Likes on individual comments."
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Channel subscriptions and notification bell preferences."
+    },
+    "/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "User playlists, Watch Later, and Favorites."
+    },
+    "/watchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/WatchHistory" },
+      "description": "User watch history and playback resume positions."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notification inbox."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Channel community posts."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Content and user abuse reports for admin review."
+    },
+    "/securityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Audit log for moderation and security events."
+    }
+  }
+}

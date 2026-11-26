@@ -1,0 +1,56 @@
+{
+  "project_info": {
+    "project_number": "1064252832163",
+    "firebase_url": "https://view1on-default-rtdb.firebaseio.com",
+    "project_id": "view1on",
+    "storage_bucket": "view1on.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1064252832163:android:ede5d8c785387a14b08216",
+        "android_client_info": {
+          "package_name": "com.view1on"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1064252832163-jij1v8nfe9andp8rv005vvojlh01eepp.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.view1on",
+            "certificate_hash": "01706366689e5ea0acf3e862e49c0435c1e63160"
+          }
+        },
+        {
+          "client_id": "1064252832163-ei6ja30can9bl7ugv3mgv6l2sqp2jojd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_Pqub2j5HrPu6vJqgo4TQ9IV3lRIf7_A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1064252832163-6k06sl4qipm969538q91keivuvec5bf3.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1064252832163-m6imdf5kjbf66spg91hksb04b3bm3ei8.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.view1on",
+                "app_store_id": "1345780"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,103 @@
+/**
+ * Payload-First Security TDD Spec for VIEW1ON (Main Owner + 12-Permission RBAC)
+ * Run against Firebase Emulator Suite when configured.
+ */
+
+export const DIRTY_DOZEN_SECURITY_TESTS = [
+  {
+    name: '1. Second Owner Creation Attack',
+    operation: 'setDoc',
+    path: 'platformOwner/secondary',
+    actor: { uid: 'admin_1', email: 'admin1@example.com', emailVerified: true },
+    payload: { id: 'secondary', ownerUid: 'admin_1', ownerEmail: 'admin1@example.com' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Main Owner Account Tampering by User Admin',
+    operation: 'updateDoc',
+    path: 'users/main_owner_uid',
+    actor: { uid: 'user_admin_1', email: 'uadmin@example.com', emailVerified: true },
+    payload: { isSuspended: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Admin Self-Permission Escalation',
+    operation: 'updateDoc',
+    path: 'admins/video_admin_1',
+    actor: { uid: 'video_admin_1', email: 'vadmin@example.com', emailVerified: true },
+    payload: { permissions: ['video', 'monetization', 'payment'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Scoped Admin Attempting to Create Another Admin',
+    operation: 'setDoc',
+    path: 'admins/attacker_uid',
+    actor: { uid: 'user_admin_1', email: 'uadmin@example.com', emailVerified: true },
+    payload: { uid: 'attacker_uid', email: 'a@example.com', role: 'admin', permissions: ['video'], status: 'active' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Blocked or Suspended Admin Attempting Video Moderation',
+    operation: 'updateDoc',
+    path: 'videos/vid_1',
+    actor: { uid: 'blocked_admin_1', email: 'badmin@example.com', emailVerified: true },
+    payload: { status: 'removed' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Lateral Permission Escalation (Video Admin Approving Payout)',
+    operation: 'updateDoc',
+    path: 'creatorPayouts/pay_1',
+    actor: { uid: 'video_admin_1', email: 'vadmin@example.com', emailVerified: true },
+    payload: { status: 'paid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Admin Attempting to Delete Activity Audit History',
+    operation: 'deleteDoc',
+    path: 'adminActivityHistory/act_1',
+    actor: { uid: 'sec_admin_1', email: 'sadmin@example.com', emailVerified: true },
+    payload: {},
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Unverified Email Spoofing Main Owner',
+    operation: 'setDoc',
+    path: 'admins/victim_1',
+    actor: { uid: 'spoof_uid', email: 'skbossvai281@gmail.com', emailVerified: false },
+    payload: { uid: 'victim_1', email: 'v@example.com', role: 'admin', permissions: ['video'], status: 'active' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Shadow Role Injection During Invite Acceptance',
+    operation: 'updateDoc',
+    path: 'admins/invited_admin_1',
+    actor: { uid: 'invited_admin_1', email: 'inv@example.com', emailVerified: true },
+    payload: { status: 'active', inviteAccepted: true, permissions: ['payment', 'monetization'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Cross-User Private PII Read by Admin',
+    operation: 'getDoc',
+    path: 'users/creator_a/private/account',
+    actor: { uid: 'video_admin_1', email: 'vadmin@example.com', emailVerified: true },
+    payload: {},
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Forged Email Invite Acceptance',
+    operation: 'setDoc',
+    path: 'admins/attacker_uid',
+    actor: { uid: 'attacker_uid', email: 'attacker@example.com', emailVerified: true },
+    payload: { uid: 'attacker_uid', inviteCode: 'inv_nonexistent', status: 'active', permissions: ['payment'] },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Creator Directly Setting Own Payout to Paid',
+    operation: 'updateDoc',
+    path: 'creatorPayouts/pay_1',
+    actor: { uid: 'creator_a', email: 'creator@example.com', emailVerified: true },
+    payload: { status: 'paid' },
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;

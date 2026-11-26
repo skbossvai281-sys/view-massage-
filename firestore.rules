@@ -1,0 +1,763 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSubId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 256 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'skbossvai281@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'handle', 'photoURL', 'bio', 'channelBanner',
+          'channelDescription', 'subscriberCount', 'totalViews',
+          'isChannelCreated', 'isSuspended', 'monetizationEligible',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'handle', 'photoURL', 'bio', 'channelBanner',
+          'channelDescription', 'subscriberCount', 'totalViews',
+          'isChannelCreated', 'isSuspended', 'monetizationEligible',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isBoundedString(data.username, 2, 60) &&
+        isBoundedString(data.handle, 2, 40) &&
+        data.handle.matches('^[a-zA-Z0-9_\\.\\-]+$') &&
+        isBoundedString(data.photoURL, 0, 1000) &&
+        isBoundedString(data.bio, 0, 500) &&
+        isBoundedString(data.channelBanner, 0, 1000) &&
+        isBoundedString(data.channelDescription, 0, 2000) &&
+        data.subscriberCount is number && data.subscriberCount >= 0 &&
+        data.totalViews is number && data.totalViews >= 0 &&
+        data.isChannelCreated is bool &&
+        data.isSuspended is bool &&
+        data.monetizationEligible is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'themePreference', 'notificationsEnabled',
+          'lowNetworkMode', 'blockedUserIds', 'searchHistory', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'themePreference', 'notificationsEnabled',
+          'lowNetworkMode', 'blockedUserIds', 'searchHistory', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isBoundedString(data.email, 3, 254) &&
+        data.themePreference in ['dark', 'light'] &&
+        data.notificationsEnabled is bool &&
+        data.lowNetworkMode is bool &&
+        isValidStringList(data.blockedUserIds, 50) &&
+        isValidStringList(data.searchHistory, 30) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        data.uid == userId &&
+        isBoundedString(data.email, 3, 254) &&
+        data.role in ['admin', 'superadmin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVideo(data, videoId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'channelName', 'channelAvatar', 'title', 'description',
+          'category', 'tags', 'type', 'visibility', 'status', 'videoUrl',
+          'thumbnailUrl', 'subtitleVtt', 'musicInfo', 'durationSec',
+          'trimStartSec', 'trimEndSec', 'qualityLabels', 'viewsCount',
+          'likesCount', 'dislikesCount', 'commentsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'channelName', 'channelAvatar', 'title', 'description',
+          'category', 'tags', 'type', 'visibility', 'status', 'videoUrl',
+          'thumbnailUrl', 'subtitleVtt', 'musicInfo', 'durationSec',
+          'trimStartSec', 'trimEndSec', 'qualityLabels', 'viewsCount',
+          'likesCount', 'dislikesCount', 'commentsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == videoId &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.channelName, 1, 80) &&
+        isBoundedString(data.channelAvatar, 0, 1000) &&
+        isBoundedString(data.title, 1, 150) &&
+        isBoundedString(data.description, 0, 5000) &&
+        isBoundedString(data.category, 1, 40) &&
+        isValidStringList(data.tags, 10) &&
+        data.type in ['video', 'short'] &&
+        data.visibility in ['public', 'unlisted', 'private'] &&
+        data.status in ['active', 'removed'] &&
+        isBoundedString(data.videoUrl, 1, 1000) &&
+        isBoundedString(data.thumbnailUrl, 0, 1000) &&
+        isBoundedString(data.subtitleVtt, 0, 20000) &&
+        isBoundedString(data.musicInfo, 0, 160) &&
+        data.durationSec is number && data.durationSec >= 0 &&
+        data.trimStartSec is number && data.trimStartSec >= 0 &&
+        data.trimEndSec is number && data.trimEndSec >= 0 &&
+        isValidStringList(data.qualityLabels, 5) &&
+        data.viewsCount is number && data.viewsCount >= 0 &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.dislikesCount is number && data.dislikesCount >= 0 &&
+        data.commentsCount is number && data.commentsCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVideoReaction(data, videoId, userId) {
+      return data.keys().hasAll(['userId', 'videoId', 'type', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'videoId', 'type', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.videoId == videoId &&
+        data.type in ['like', 'dislike'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data, videoId, commentId) {
+      return data.keys().hasAll([
+          'id', 'videoId', 'authorId', 'authorName', 'authorAvatar',
+          'parentCommentId', 'text', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'videoId', 'authorId', 'authorName', 'authorAvatar',
+          'parentCommentId', 'text', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == commentId &&
+        data.videoId == videoId &&
+        isValidId(data.authorId) &&
+        isBoundedString(data.authorName, 1, 80) &&
+        isBoundedString(data.authorAvatar, 0, 1000) &&
+        isBoundedString(data.parentCommentId, 0, 128) &&
+        isBoundedString(data.text, 1, 1500) &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommentLike(data, commentId, userId) {
+      return data.keys().hasAll(['userId', 'commentId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'commentId', 'createdAt']) &&
+        data.userId == userId &&
+        data.commentId == commentId &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data, subId) {
+      return data.keys().hasAll([
+          'id', 'subscriberId', 'channelId', 'channelName',
+          'channelAvatar', 'notificationsOn', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'subscriberId', 'channelId', 'channelName',
+          'channelAvatar', 'notificationsOn', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == subId &&
+        isValidId(data.subscriberId) &&
+        isValidId(data.channelId) &&
+        isBoundedString(data.channelName, 1, 80) &&
+        isBoundedString(data.channelAvatar, 0, 1000) &&
+        data.notificationsOn is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlaylist(data, playlistId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'description', 'visibility',
+          'systemType', 'videoIds', 'thumbnailUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'description', 'visibility',
+          'systemType', 'videoIds', 'thumbnailUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == playlistId &&
+        isValidId(data.ownerId) &&
+        isBoundedString(data.title, 1, 100) &&
+        isBoundedString(data.description, 0, 1000) &&
+        data.visibility in ['public', 'private'] &&
+        data.systemType in ['custom', 'watch_later', 'favorites'] &&
+        isValidStringList(data.videoIds, 100) &&
+        isBoundedString(data.thumbnailUrl, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWatchHistory(data, historyId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'videoId', 'videoTitle', 'thumbnailUrl',
+          'channelName', 'durationSec', 'progressSec', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'videoId', 'videoTitle', 'thumbnailUrl',
+          'channelName', 'durationSec', 'progressSec', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == historyId &&
+        isValidId(data.userId) &&
+        isValidId(data.videoId) &&
+        isBoundedString(data.videoTitle, 1, 150) &&
+        isBoundedString(data.thumbnailUrl, 0, 1000) &&
+        isBoundedString(data.channelName, 1, 80) &&
+        data.durationSec is number && data.durationSec >= 0 &&
+        data.progressSec is number && data.progressSec >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll([
+          'id', 'recipientId', 'actorId', 'actorName', 'actorAvatar',
+          'type', 'videoId', 'message', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'recipientId', 'actorId', 'actorName', 'actorAvatar',
+          'type', 'videoId', 'message', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == notificationId &&
+        isValidId(data.recipientId) &&
+        isValidId(data.actorId) &&
+        isBoundedString(data.actorName, 1, 80) &&
+        isBoundedString(data.actorAvatar, 0, 1000) &&
+        data.type in ['subscribe', 'comment', 'reply', 'like', 'upload'] &&
+        isBoundedString(data.videoId, 0, 128) &&
+        isBoundedString(data.message, 1, 300) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data, postId) {
+      return data.keys().hasAll([
+          'id', 'channelId', 'channelName', 'channelAvatar',
+          'text', 'imageUrl', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'channelId', 'channelName', 'channelAvatar',
+          'text', 'imageUrl', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == postId &&
+        isValidId(data.channelId) &&
+        isBoundedString(data.channelName, 1, 80) &&
+        isBoundedString(data.channelAvatar, 0, 1000) &&
+        isBoundedString(data.text, 1, 2000) &&
+        isBoundedString(data.imageUrl, 0, 1000) &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll([
+          'id', 'reporterId', 'targetType', 'targetId',
+          'reason', 'details', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'reporterId', 'targetType', 'targetId',
+          'reason', 'details', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == reportId &&
+        isValidId(data.reporterId) &&
+        data.targetType in ['video', 'comment', 'user'] &&
+        isValidId(data.targetId) &&
+        isBoundedString(data.reason, 1, 120) &&
+        isBoundedString(data.details, 0, 1000) &&
+        data.status in ['open', 'reviewed', 'resolved', 'dismissed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'actorId', 'action', 'target', 'severity', 'details', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'actorId', 'action', 'target', 'severity', 'details', 'createdAt'
+        ]) &&
+        data.id == logId &&
+        isValidId(data.actorId) &&
+        isBoundedString(data.action, 1, 80) &&
+        isBoundedString(data.target, 1, 200) &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        isBoundedString(data.details, 0, 500) &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Public User / Channel Profiles + Isolated Private PII
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        isOwner(userId) || isAdmin() || (resource != null && existing().isChannelCreated == true)
+      );
+      allow list: if existing().isChannelCreated == true ||
+        (isSignedIn() && existing().uid == request.auth.uid) ||
+        isBootstrappedAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().subscriberCount == 0 &&
+        incoming().totalViews == 0 &&
+        incoming().isSuspended == false &&
+        incoming().monetizationEligible == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'isSuspended', 'monetizationEligible', 'updatedAt'
+          ])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'handle', 'photoURL', 'bio', 'channelBanner',
+            'channelDescription', 'isChannelCreated', 'updatedAt'
+          ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'subscriberCount', 'updatedAt'
+          ]) && (
+            incoming().subscriberCount == existing().subscriberCount + 1 ||
+            incoming().subscriberCount == existing().subscriberCount - 1
+          )) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalViews', 'monetizationEligible', 'updatedAt'
+          ]) && incoming().totalViews == existing().totalViews + 1 &&
+          (incoming().monetizationEligible == existing().monetizationEligible || incoming().totalViews >= 1000))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && existing().uid == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'account' &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'account' &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'themePreference', 'notificationsEnabled',
+            'lowNetworkMode', 'blockedUserIds', 'searchHistory', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. Admins Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId) &&
+        isAdmin() &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // 3. Videos & Shorts (+ Reactions + Comments + Comment Likes)
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (
+        isAdmin() ||
+        (resource != null && (
+          ((existing().visibility == 'public' || existing().visibility == 'unlisted') && existing().status == 'active') ||
+          (isSignedIn() && existing().ownerId == request.auth.uid)
+        ))
+      );
+      allow list: if (existing().visibility == 'public' && existing().status == 'active') ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isBootstrappedAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(videoId) &&
+        isValidVideo(incoming(), videoId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().viewsCount == 0 &&
+        incoming().likesCount == 0 &&
+        incoming().dislikesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended == false;
+
+      allow update: if isVerified() &&
+        isValidId(videoId) &&
+        isValidVideo(incoming(), videoId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'visibility', 'updatedAt'
+          ])) ||
+          (existing().ownerId == request.auth.uid &&
+           existing().status == 'active' &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'title', 'description', 'category', 'tags', 'visibility',
+             'thumbnailUrl', 'subtitleVtt', 'musicInfo', 'channelName',
+             'channelAvatar', 'updatedAt'
+           ])) ||
+          (existing().status == 'active' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'updatedAt']) &&
+           incoming().viewsCount == existing().viewsCount + 1) ||
+          (existing().status == 'active' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'dislikesCount', 'updatedAt']) &&
+           incoming().likesCount >= existing().likesCount - 1 &&
+           incoming().likesCount <= existing().likesCount + 1 &&
+           incoming().dislikesCount >= existing().dislikesCount - 1 &&
+           incoming().dislikesCount <= existing().dislikesCount + 1) ||
+          (existing().status == 'active' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+           (incoming().commentsCount == existing().commentsCount + 1 ||
+            incoming().commentsCount == existing().commentsCount - 1))
+        );
+
+      allow delete: if isVerified() && isValidId(videoId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      match /reactions/{userId} {
+        allow get: if isValidId(videoId) && isValidId(userId) && isOwner(userId);
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(videoId) &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidVideoReaction(incoming(), videoId, userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/videos/$(videoId)) &&
+          get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'active';
+        allow update: if isVerified() &&
+          isValidId(videoId) &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidVideoReaction(incoming(), videoId, userId) &&
+          incoming().userId == existing().userId &&
+          incoming().videoId == existing().videoId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['type', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(videoId) && isValidId(userId) && isOwner(userId);
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(videoId) && isValidId(commentId) &&
+          exists(/databases/$(database)/documents/videos/$(videoId)) &&
+          get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'active';
+        allow list: if existing().videoId == videoId;
+        allow create: if isVerified() &&
+          isValidId(videoId) &&
+          isValidId(commentId) &&
+          isValidComment(incoming(), videoId, commentId) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().likesCount == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/videos/$(videoId)) &&
+          get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'active';
+        allow update: if isVerified() &&
+          isValidId(videoId) &&
+          isValidId(commentId) &&
+          isValidComment(incoming(), videoId, commentId) &&
+          incoming().id == existing().id &&
+          incoming().videoId == existing().videoId &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            (existing().authorId == request.auth.uid &&
+             incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+             (incoming().likesCount == existing().likesCount + 1 ||
+              incoming().likesCount == existing().likesCount - 1))
+          );
+        allow delete: if isVerified() && isValidId(videoId) && isValidId(commentId) && (
+          existing().authorId == request.auth.uid ||
+          get(/databases/$(database)/documents/videos/$(videoId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+
+        match /likes/{userId} {
+          allow get: if isValidId(videoId) && isValidId(commentId) && isValidId(userId) && isOwner(userId);
+          allow list: if isSignedIn() && existing().userId == request.auth.uid;
+          allow create: if isVerified() &&
+            isValidId(videoId) &&
+            isValidId(commentId) &&
+            isValidId(userId) &&
+            isOwner(userId) &&
+            isValidCommentLike(incoming(), commentId, userId) &&
+            incoming().createdAt == request.time &&
+            exists(/databases/$(database)/documents/videos/$(videoId)/comments/$(commentId));
+          allow update: if false;
+          allow delete: if isVerified() && isValidId(videoId) && isValidId(commentId) && isValidId(userId) && isOwner(userId);
+        }
+      }
+    }
+
+    // 4. Subscriptions
+    match /subscriptions/{subId} {
+      allow get: if isValidSubId(subId) && isSignedIn() && (
+        subId.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') ||
+        (resource != null && (existing().subscriberId == request.auth.uid || existing().channelId == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().subscriberId == request.auth.uid ||
+        existing().channelId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isVerified() &&
+        isValidSubId(subId) &&
+        isValidSubscription(incoming(), subId) &&
+        incoming().subscriberId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().channelId));
+      allow update: if isVerified() &&
+        isValidSubId(subId) &&
+        isValidSubscription(incoming(), subId) &&
+        existing().subscriberId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().subscriberId == existing().subscriberId &&
+        incoming().channelId == existing().channelId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['notificationsOn', 'updatedAt']);
+      allow delete: if isVerified() && isValidSubId(subId) && (
+        existing().subscriberId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 5. Playlists
+    match /playlists/{playlistId} {
+      allow get: if isValidId(playlistId) && (
+        (isSignedIn() && (playlistId == 'wl_' + request.auth.uid || playlistId == 'fav_' + request.auth.uid)) ||
+        (resource != null && (existing().visibility == 'public' || (isSignedIn() && existing().ownerId == request.auth.uid))) ||
+        isAdmin()
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isBootstrappedAdmin();
+      allow create: if isVerified() &&
+        isValidId(playlistId) &&
+        isValidPlaylist(incoming(), playlistId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(playlistId) &&
+        isValidPlaylist(incoming(), playlistId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().systemType == existing().systemType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'visibility', 'videoIds', 'thumbnailUrl', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(playlistId) && (
+        (existing().ownerId == request.auth.uid && existing().systemType == 'custom') ||
+        isAdmin()
+      );
+    }
+
+    // 6. Watch History & Continue Watching
+    match /watchHistory/{historyId} {
+      allow get: if isValidSubId(historyId) && isSignedIn() && (
+        historyId.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') ||
+        (resource != null && existing().userId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidSubId(historyId) &&
+        isValidWatchHistory(incoming(), historyId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidSubId(historyId) &&
+        isValidWatchHistory(incoming(), historyId) &&
+        existing().userId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().videoId == existing().videoId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'progressSec', 'durationSec', 'videoTitle', 'thumbnailUrl', 'channelName', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidSubId(historyId) && existing().userId == request.auth.uid;
+    }
+
+    // 7. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        resource == null || existing().recipientId == request.auth.uid
+      );
+      allow list: if isSignedIn() && existing().recipientId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming(), notificationId) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming(), notificationId) &&
+        existing().recipientId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().actorId == existing().actorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+    }
+
+    // 8. Community Posts
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if existing().channelId is string;
+      allow create: if isVerified() &&
+        isValidId(postId) &&
+        isValidCommunityPost(incoming(), postId) &&
+        incoming().channelId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isVerified() &&
+        isValidId(postId) &&
+        isValidCommunityPost(incoming(), postId) &&
+        incoming().id == existing().id &&
+        incoming().channelId == existing().channelId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (existing().channelId == request.auth.uid &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'imageUrl', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+           incoming().likesCount == existing().likesCount + 1)
+        );
+      allow delete: if isVerified() && isValidId(postId) && (
+        existing().channelId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 9. Moderation Reports (with Terminal State Locking)
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() || (resource != null && isSignedIn() && existing().reporterId == request.auth.uid)
+      );
+      allow list: if (isSignedIn() && existing().reporterId == request.auth.uid) || isBootstrappedAdmin();
+      allow create: if isVerified() &&
+        isValidId(reportId) &&
+        isValidReport(incoming(), reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(reportId) &&
+        isValidReport(incoming(), reportId) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 10. Security Audit Logs
+    match /securityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidSecurityLog(incoming(), logId) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

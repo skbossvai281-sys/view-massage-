@@ -1,0 +1,6 @@
+{
+  "name": "Verve — Next-Generation Video Platform",
+  "description": "Full-stack video sharing, Shorts, Creator Studio, and community platform powered by Firebase and adaptive streaming.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
